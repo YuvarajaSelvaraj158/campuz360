@@ -2,12 +2,12 @@
 
 import { revalidatePath } from 'next/cache';
 import { leaveRequestSchema } from '@campuz360/contracts';
-import { createClient, getUser, getUserPermissions } from '@campuz360/auth/server';
+import { createClient, getUser, getUserPermissions,getActiveUser } from '@campuz360/auth/server';
 import { campusFail, campusOk } from '@campuz360/ui';
 import { canApproveFlow, resolveDecisionTransition } from '../lib/decide';
 
 export async function submitLeaveAction(formData: FormData) {
-  const user = await getUser();
+  const user = await getActiveUser();
   if (!user) return campusFail('Sign in required', 'Sign in to submit a leave request.');
   const parsed = leaveRequestSchema.safeParse({
     dateFrom: formData.get('dateFrom'),
@@ -54,7 +54,7 @@ export async function submitLeaveAction(formData: FormData) {
 }
 
 export async function decideRequestAction(formData: FormData) {
-  const user = await getUser();
+  const user = await getActiveUser();
   if (!user) return campusFail('Sign in required');
   const permissions = await getUserPermissions(user.id);
   if (!canApproveFlow(permissions)) {
