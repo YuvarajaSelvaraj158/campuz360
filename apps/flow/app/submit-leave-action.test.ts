@@ -56,7 +56,10 @@ describe('submitLeaveAction', () => {
   });
 
   it('inserts a valid pending request and its submit event', async () => {
-    const { requestBuilder, eventInsert } = makeSubmitDatabase();
+    const { requestBuilder, eventInsert, rpc } = makeSubmitDatabase(undefined, undefined, [
+      'approver-1',
+      'student-1',
+    ]);
     const dateFrom = nextCalendarDate(1);
     const dateTo = nextCalendarDate(2);
     await expectRedirect(
@@ -83,6 +86,17 @@ describe('submitLeaveAction', () => {
       action: 'submit',
       stage: 'advisor',
     });
+    expect(rpc).toHaveBeenCalledTimes(2);
+    expect(rpc).toHaveBeenCalledWith('create_notification', expect.objectContaining({
+      p_user_id: 'student-1',
+      p_link: '/flow/requests/request-1',
+      p_category: 'workflow',
+    }));
+    expect(rpc).toHaveBeenCalledWith('create_notification', expect.objectContaining({
+      p_user_id: 'approver-1',
+      p_link: '/flow/tasks',
+      p_category: 'workflow',
+    }));
     expect(mocks.revalidatePath).toHaveBeenCalledWith('/flow');
     expect(mocks.revalidatePath).toHaveBeenCalledWith('/flow/tasks');
   });
