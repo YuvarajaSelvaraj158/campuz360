@@ -8,11 +8,20 @@ import {
   resetActionMocks,
 } from './actions-test-utils';
 import { submitLeaveAction } from './actions';
+import { MAX_FLOW_ATTACHMENT_BYTES, validateFlowAttachment } from '../lib/attachment';
 
 const mocks = getMocks();
 
 describe('submitLeaveAction', () => {
   beforeEach(resetActionMocks);
+
+  it('accepts a supported file exactly at the server-side size limit', async () => {
+    const bytes = new Uint8Array(MAX_FLOW_ATTACHMENT_BYTES);
+    bytes.set(new TextEncoder().encode('%PDF-1.7'));
+    await expect(
+      validateFlowAttachment(new File([bytes], 'evidence.pdf', { type: 'application/pdf' })),
+    ).resolves.toMatchObject({ ok: true });
+  });
 
   it('rejects invalid submissions before authentication or database writes', async () => {
     await expectRedirect(
@@ -71,7 +80,7 @@ describe('submitLeaveAction', () => {
       })),
       '/?leaveSuccess=1',
     );
-    expect(requestBuilder.insert).toHaveBeenCalledWith({
+    expect(requestBuilder.insert).toHaveBeenCalledWith(expect.objectContaining({
       requester_id: 'student-1',
       type: 'medical',
       date_from: dateFrom,
@@ -79,7 +88,11 @@ describe('submitLeaveAction', () => {
       reason: 'Family commitment',
       status: 'pending',
       current_stage: 'advisor',
-    });
+      attachment_path: null,
+    }));
+    expect(requestBuilder.insert.mock.calls[0]?.[0].id).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+    );
     expect(eventInsert).toHaveBeenCalledWith({
       request_id: 'request-1',
       actor_id: 'student-1',
